@@ -54,7 +54,7 @@ jobs:
           echo "APK_FILE=$APK_FILE" >> $GITHUB_ENV
 
           echo "Building Release APK '$APK_VERSION_TAG' (versionCode=$BUILD_EPOCH)"
-          export TERMUX_APP_VERSION_NAME="0.118.0-${BUILD_TIMESTAMP}+${GITHUB_SHA:0:7}"
+          export TERMUX_APP_VERSION_NAME="${BUILD_TIMESTAMP}+${GITHUB_SHA:0:7}"
           export TERMUX_APP_VERSION_CODE="$BUILD_EPOCH"
           export TERMUX_APK_VERSION_TAG="$APK_VERSION_TAG"
           export TERMUX_PACKAGE_VARIANT="$PACKAGE_VARIANT"
