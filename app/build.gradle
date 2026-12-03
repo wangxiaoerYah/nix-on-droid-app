@@ -105,6 +105,9 @@ android {
 
     buildTypes {
         release {
+            if (System.getenv("CI_SIGN_RELEASE") == "true") {
+                signingConfig signingConfigs.debug
+            }
             minifyEnabled true
             shrinkResources false // Reproducible builds
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'

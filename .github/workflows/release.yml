@@ -1,4 +1,4 @@
-name: Build
+name: Release APK
 
 on:
   push:
@@ -26,10 +26,11 @@ jobs:
           java-version: '21'
           distribution: 'temurin'
 
-      - name: Build APKs
+      - name: Build Release APK
         shell: bash {0}
         env:
           PACKAGE_VARIANT: apt-android-7
+          CI_SIGN_RELEASE: "true"
         run: |
           exit_on_error() { echo "$1"; exit 1; }
 
@@ -39,18 +40,18 @@ jobs:
 
           CURRENT_VERSION_NAME_REGEX='\s+versionName "([^"]+)"$'
           CURRENT_VERSION_NAME="$(grep -m 1 -E "$CURRENT_VERSION_NAME_REGEX" ./app/build.gradle | sed -r "s/$CURRENT_VERSION_NAME_REGEX/\1/")"
-          APK_DIR_PATH="./app/build/outputs/apk/debug"
-          APK_VERSION_TAG="v${CURRENT_VERSION_NAME}+${GITHUB_SHA:0:7}-${PACKAGE_VARIANT}-debug"
+          APK_DIR_PATH="./app/build/outputs/apk/release"
+          APK_VERSION_TAG="v${CURRENT_VERSION_NAME}+${GITHUB_SHA:0:7}-${PACKAGE_VARIANT}-release"
           APK_BASENAME_PREFIX="termux-app_$APK_VERSION_TAG"
 
           echo "APK_DIR_PATH=$APK_DIR_PATH" >> $GITHUB_ENV
           echo "APK_VERSION_TAG=$APK_VERSION_TAG" >> $GITHUB_ENV
           echo "APK_BASENAME_PREFIX=$APK_BASENAME_PREFIX" >> $GITHUB_ENV
 
-          echo "Building APKs for '$APK_VERSION_TAG'"
+          echo "Building Release APK for '$APK_VERSION_TAG'"
           export TERMUX_APK_VERSION_TAG="$APK_VERSION_TAG"
           export TERMUX_PACKAGE_VARIANT="$PACKAGE_VARIANT"
-          if ! ./gradlew assembleDebug; then
+          if ! ./gradlew assembleRelease; then
             exit_on_error "Build failed for '$APK_VERSION_TAG'."
           fi
 
@@ -78,7 +79,7 @@ jobs:
         with:
           tag_name: latest
           name: Latest Nix-on-Droid App (arm64-v8a)
-          prerelease: true
+          prerelease: false
           make_latest: true
           files: |
             ${{ env.APK_DIR_PATH }}/${{ env.APK_BASENAME_PREFIX }}_arm64-v8a.apk
