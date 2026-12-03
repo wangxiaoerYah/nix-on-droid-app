@@ -38,17 +38,21 @@ jobs:
               GITHUB_SHA="${{ github.event.pull_request.head.sha }}"
           fi
 
-          CURRENT_VERSION_NAME_REGEX='\s+versionName "([^"]+)"$'
-          CURRENT_VERSION_NAME="$(grep -m 1 -E "$CURRENT_VERSION_NAME_REGEX" ./app/build.gradle | sed -r "s/$CURRENT_VERSION_NAME_REGEX/\1/")"
+          BUILD_TIMESTAMP="$(date -u +%Y%m%d%H%M%S)"
+          BUILD_EPOCH="$(date -u +%s)"
           APK_DIR_PATH="./app/build/outputs/apk/release"
-          APK_VERSION_TAG="v${CURRENT_VERSION_NAME}+${GITHUB_SHA:0:7}-${PACKAGE_VARIANT}-release"
+          APK_VERSION_TAG="v${BUILD_TIMESTAMP}+${GITHUB_SHA:0:7}-${PACKAGE_VARIANT}-release"
           APK_BASENAME_PREFIX="termux-app_$APK_VERSION_TAG"
+          APK_FILE="${APK_BASENAME_PREFIX}_universal.apk"
 
           echo "APK_DIR_PATH=$APK_DIR_PATH" >> $GITHUB_ENV
           echo "APK_VERSION_TAG=$APK_VERSION_TAG" >> $GITHUB_ENV
           echo "APK_BASENAME_PREFIX=$APK_BASENAME_PREFIX" >> $GITHUB_ENV
+          echo "APK_FILE=$APK_FILE" >> $GITHUB_ENV
 
-          echo "Building Release APK for '$APK_VERSION_TAG'"
+          echo "Building Release APK '$APK_VERSION_TAG' (versionCode=$BUILD_EPOCH)"
+          export TERMUX_APP_VERSION_NAME="0.118.0-${BUILD_TIMESTAMP}+${GITHUB_SHA:0:7}"
+          export TERMUX_APP_VERSION_CODE="$BUILD_EPOCH"
           export TERMUX_APK_VERSION_TAG="$APK_VERSION_TAG"
           export TERMUX_PACKAGE_VARIANT="$PACKAGE_VARIANT"
           if ! ./gradlew assembleRelease; then
@@ -56,20 +60,20 @@ jobs:
           fi
 
           echo "Validating APK"
-          if ! test -f "$APK_DIR_PATH/${APK_BASENAME_PREFIX}_arm64-v8a.apk"; then
+          if ! test -f "$APK_DIR_PATH/$APK_FILE"; then
             files_found="$(ls "$APK_DIR_PATH")"
-            exit_on_error "Failed to find built APK at '$APK_DIR_PATH/${APK_BASENAME_PREFIX}_arm64-v8a.apk'. Files found: "$'\n'"$files_found"
+            exit_on_error "Failed to find built APK at '$APK_DIR_PATH/$APK_FILE'. Files found: "$'\n'"$files_found"
           fi
 
           echo "Generating sha256sums file"
-          (cd "$APK_DIR_PATH" && sha256sum "${APK_BASENAME_PREFIX}_arm64-v8a.apk" > "${APK_BASENAME_PREFIX}_sha256sums")
+          (cd "$APK_DIR_PATH" && sha256sum "$APK_FILE" > "${APK_BASENAME_PREFIX}_sha256sums")
 
-      - name: Attach arm64-v8a APK artifact
+      - name: Attach APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ env.APK_BASENAME_PREFIX }}_arm64-v8a
+          name: ${{ env.APK_BASENAME_PREFIX }}
           path: |
-            ${{ env.APK_DIR_PATH }}/${{ env.APK_BASENAME_PREFIX }}_arm64-v8a.apk
+            ${{ env.APK_DIR_PATH }}/${{ env.APK_FILE }}
             ${{ env.APK_DIR_PATH }}/${{ env.APK_BASENAME_PREFIX }}_sha256sums
             ${{ env.APK_DIR_PATH }}/output-metadata.json
 
@@ -78,9 +82,9 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
-          name: Latest Nix-on-Droid App (arm64-v8a)
+          name: Latest Nix-on-Droid App
           prerelease: false
           make_latest: true
           files: |
-            ${{ env.APK_DIR_PATH }}/${{ env.APK_BASENAME_PREFIX }}_arm64-v8a.apk
+            ${{ env.APK_DIR_PATH }}/${{ env.APK_FILE }}
             ${{ env.APK_DIR_PATH }}/${{ env.APK_BASENAME_PREFIX }}_sha256sums
